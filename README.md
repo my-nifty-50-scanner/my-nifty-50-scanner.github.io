@@ -1,0 +1,1 @@
+# my-nifty-50-scanner.github.io
