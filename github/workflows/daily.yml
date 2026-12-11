@@ -1,4 +1,6 @@
 name: Daily Scanner
+permissions:
+  contents: write
 on:
   schedule:
     - cron: '30 2 * * *'
