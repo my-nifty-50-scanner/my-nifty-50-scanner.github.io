@@ -1,104 +1,89 @@
-# My Nifty 50 Scanner - scanner.py
 import yfinance as yf
 import pandas as pd
+from datetime import datetime
 
-STOCKS = {
-    "TATASTEEL.NS": "Metal",
-    "JSWSTEEL.NS": "Metal",
-    "HINDALCO.NS": "Metal",
-    "INFY.NS": "IT",
-    "TCS.NS": "IT",
-    "WIPRO.NS": "IT",
-    "HCLTECH.NS": "IT",
-    "HDFCBANK.NS": "Bank",
-    "ICICIBANK.NS": "Bank",
-    "SBIN.NS": "Bank",
-    "AXISBANK.NS": "Bank",
-    "TATAMOTORS.NS": "Auto",
-    "MARUTI.NS": "Auto",
-    "M&M.NS": "Auto",
-    "SUNPHARMA.NS": "Pharma",
-    "CIPLA.NS": "Pharma",
-    "RELIANCE.NS": "Energy",
-    "ITC.NS": "FMCG",
-    "HINDUNILVR.NS": "FMCG",
-}
+TICKERS = ["RELIANCE.NS","TCS.NS","INFY.NS","HDFCBANK.NS","ICICIBANK.NS","HINDUNILVR.NS","ITC.NS","SBIN.NS","BHARTIARTL.NS","KOTAKBANK.NS","LT.NS","AXISBANK.NS","ASIANPAINT.NS","MARUTI.NS","TITAN.NS","SUNPHARMA.NS","ULTRACEMCO.NS","WIPRO.NS","HCLTECH.NS","TECHM.NS","POWERGRID.NS","NTPC.NS","TATAMOTORS.NS","TATASTEEL.NS","JSWSTEEL.NS","HINDALCO.NS","COALINDIA.NS","ONGC.NS","BPCL.NS","ADANIPORTS.NS","ADANIENT.NS","BAJFINANCE.NS","BAJAJFINSV.NS","HEROMOTOCO.NS","EICHERMOT.NS","BRITANNIA.NS","NESTLEIND.NS","DRREDDY.NS","CIPLA.NS","DIVISLAB.NS","APOLLOHOSP.NS","GRASIM.NS","SHRIRAMFIN.NS","TATACONSUM.NS","HDFCLIFE.NS","SBILIFE.NS","ICICIPRULI.NS","TRENT.NS","BEL.NS","LTIM.NS"]
 
-def check_stock(symbol):
+def calc_rsi(series, period=14):
+    delta = series.diff()
+    gain = delta.where(delta > 0, 0).rolling(period).mean()
+    loss = (-delta.where(delta < 0, 0)).rolling(period).mean()
+    rs = gain / loss.replace(0, 0.001)
+    return 100 - (100 / (1 + rs))
+
+def analyze(ticker):
     try:
-        df = yf.download(symbol, period="1mo", interval="1d", progress=False, auto_adjust=True)
-        if df is None or len(df) < 15:
+        df = yf.download(ticker, period="3mo", interval="1d", progress=False, auto_adjust=True)
+        if df is None or len(df) < 30:
             return None
         if isinstance(df.columns, pd.MultiIndex):
             df.columns = df.columns.get_level_values(0)
-        last = df.tail(20)
-        base = last.iloc[-10:-7]
-        base_range = float(base['High'].max() - base['Low'].min())         
-    score=50
-    # RSI se score - sabse bada fark yahi layega
-    if rsi >= 55 and rsi <= 65:
-        score += 18
-    elif rsi > 65 and rsi <= 70:
-        score += 10
-    elif rsi >= 45 and rsi < 55:
-        score += 5
-    elif rsi < 30:
-        score -= 10
-    elif rsi > 70:
-        score -= 5
-    # 5 din ka momentum
-    ret5 = (last_close - df['Close'].iloc[-6]) / df['Close'].iloc[-6] * 100 if len(df) > 6 else 0
-    if ret5 > 2:
-        score += 15
-    elif ret5 > 0:
-        score += 8
-    elif ret5 > -2:
-        score += 0
-    else:
-        score -= 12
-    # Zone ke kitne paas hai
-    dist = abs(last_close - zone_high) / zone_high * 100
-    if dist < 1:
-        score += 12
-    elif dist < 2:
-        score += 6
-    else:
-        score -= 5
-    # 20-day average se upar hai ya neeche
-    avg20 = df['Close'].iloc[-20:].mean()
-    if last_close > avg20:
-        score += 10
-    else:
-        score -= 8
-    score = max(0, min(100, int(score)))
-        
-            
-
-    zone_low = float(base['Low'].min())
-    zone_high = float(base['High'].max())
-            
-    
-        zone_low = float(base['Low'].min())
-        zone_high = float(base['High'].max())
-        entry = zone_high
-        sl = zone_low - 1
-        target = entry + (entry - sl) * 3
-        return {"symbol": symbol, "sector": STOCKS[symbol], "score": score, "entry": round(entry,2), "sl": round(sl,2), "target": round(target,2), "zone": f"{round(zone_low,2)} - {round(zone_high,2)}"}
+        df["RSI"] = calc_rsi(df["Close"])
+        last_close = float(df["Close"].iloc[-1])
+        rsi = float(df["RSI"].iloc[-1])
+        base = df.iloc[-20:]
+        zone_low = float(base["Low"].min())
+        zone_high = float(base["High"].max())
+        score = 50
+        if 55 <= rsi <= 65:
+            score += 18
+        elif 65 < rsi <= 70:
+            score += 10
+        elif 45 <= rsi < 55:
+            score += 5
+        elif rsi < 30:
+            score -= 10
+        elif rsi > 70:
+            score -= 5
+        ret5 = (last_close - float(df["Close"].iloc[-6])) / float(df["Close"].iloc[-6]) * 100 if len(df) > 6 else 0
+        if ret5 > 2:
+            score += 15
+        elif ret5 > 0:
+            score += 8
+        elif ret5 > -2:
+            score += 0
+        else:
+            score -= 12
+        dist = abs(last_close - zone_high) / zone_high * 100
+        if dist < 1:
+            score += 12
+        elif dist < 2:
+            score += 6
+        else:
+            score -= 5
+        avg20 = float(df["Close"].iloc[-20:].mean())
+        if last_close > avg20:
+            score += 10
+        else:
+            score -= 8
+        score = max(0, min(100, int(score)))
+        entry = round(zone_high, 2)
+        sl = round(zone_low, 2)
+        target = round(entry + (entry - sl) * 2, 2)
+        if score >= 80:
+            signal = "STRONG BUY"
+            color = "green"
+        elif score >= 60:
+            signal = "WATCH"
+            color = "orange"
+        else:
+            signal = "AVOID"
+            color = "red"
+        return {"ticker": ticker.replace(".NS", ""), "price": round(last_close, 2), "rsi": round(rsi, 1), "score": score, "signal": signal, "color": color, "entry": entry, "sl": sl, "target": target}
     except Exception as e:
-        print(symbol, "fail", e)
+        print(f"Error {ticker}: {e}")
         return None
 
 results = []
-for s in STOCKS:
-    r = check_stock(s)
+for t in TICKERS:
+    r = analyze(t)
     if r:
         results.append(r)
-        print(r)
-
-html = """<html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{font-family:Arial;padding:15px} .card{border:2px solid #ccc;padding:12px;margin:10px 0;border-radius:10px}</style></head><body><h1>My Nifty 50 Scanner</h1><p>Roz subah 8 baje update hota hai | 80+ = Hara, 55+ = Orange</p>"""
-for r in sorted(results, key=lambda x: x['score'], reverse=True):
-    color = "green" if r['score'] >= 80 else "orange" if r['score'] >= 55 else "red"
-    html += f"<div class='card' style='border-color:{color}'><b>{r['symbol']} - {r['sector']} - Score {r['score']}/100</b><br>Zone: {r['zone']} | Entry: {r['entry']} | SL: {r['sl']} | Target: {r['target']}</div>"
-html += "</body></html>"
-open("index.html","w").write(html)
-print("Page Ban Gaya!")
+results = sorted(results, key=lambda x: x["score"], reverse=True)
+today = datetime.now().strftime("%d %b %Y, %I:%M %p")
+rows = ""
+for r in results:
+    rows += f"<tr><td>{r['ticker']}</td><td>{r['price']}</td><td>{r['rsi']}</td><td style='color:{r['color']};font-weight:bold'>{r['score']}/100</td><td>{r['signal']}</td><td>{r['entry']}</td><td>{r['sl']}</td><td>{r['target']}</td></tr>"
+html = f"""<!DOCTYPE html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width, initial-scale=1'><title>My Nifty 50 Scanner</title><style>body{{font-family:Arial;padding:15px}}table{{width:100%;border-collapse:collapse}}th,td{{border:1px solid #ddd;padding:8px;text-align:center}}th{{background:#111;color:#fff}}</style></head><body><h2>My Nifty 50 Scanner</h2><p>Last Updated: {today} | Top Score = Best Setup (Sorted High to Low)</p><table><tr><th>Stock</th><th>Price</th><th>RSI</th><th>Score</th><th>Signal</th><th>Entry</th><th>SL</th><th>Target</th></tr>{rows}</table></body></html>"""
+open("index.html", "w").write(html)
+print(f"Done - {len(results)} stocks")
