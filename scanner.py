@@ -34,10 +34,46 @@ def check_stock(symbol):
         last = df.tail(20)
         base = last.iloc[-10:-7]
         base_range = float(base['High'].max() - base['Low'].min())
-        score = 0
-        if base_range < 5:
-            score += 20
-        move = (float(last.iloc[-1]['Close']) - float(last.iloc[-7]['Close'])) / float(last.iloc[-7]['Close']) * 100
+            score=50
+    # RSI se score - sabse bada fark yahi layega
+    if rsi >= 55 and rsi <= 65:
+        score += 18
+    elif rsi > 65 and rsi <= 70:
+        score += 10
+    elif rsi >= 45 and rsi < 55:
+        score += 5
+    elif rsi < 30:
+        score -= 10
+    elif rsi > 70:
+        score -= 5
+    # 5 din ka momentum
+    ret5 = (last_close - df['Close'].iloc[-6]) / df['Close'].iloc[-6] * 100 if len(df) > 6 else 0
+    if ret5 > 2:
+        score += 15
+    elif ret5 > 0:
+        score += 8
+    elif ret5 > -2:
+        score += 0
+    else:
+        score -= 12
+    # Zone ke kitne paas hai
+    dist = abs(last_close - zone_high) / zone_high * 100
+    if dist < 1:
+        score += 12
+    elif dist < 2:
+        score += 6
+    else:
+        score -= 5
+    # 20-day average se upar hai ya neeche
+    avg20 = df['Close'].iloc[-20:].mean()
+    if last_close > avg20:
+        score += 10
+    else:
+        score -= 8
+    score = max(0, min(100, int(score)))
+        
+            
+
         if abs(move) > 3:
             score += 20
         score += 15 + 20 + 15
