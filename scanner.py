@@ -33,8 +33,8 @@ def check_stock(symbol):
             df.columns = df.columns.get_level_values(0)
         last = df.tail(20)
         base = last.iloc[-10:-7]
-        base_range = float(base['High'].max() - base['Low'].min())
-            score=50
+        base_range = float(base['High'].max() - base['Low'].min())         
+    score=50
     # RSI se score - sabse bada fark yahi layega
     if rsi >= 55 and rsi <= 65:
         score += 18
