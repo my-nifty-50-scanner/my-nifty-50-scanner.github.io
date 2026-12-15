@@ -74,9 +74,10 @@ def check_stock(symbol):
         
             
 
-        if abs(move) > 3:
-            score += 20
-        score += 15 + 20 + 15
+    zone_low = float(base['Low'].min())
+    zone_high = float(base['High'].max())
+            
+    
         zone_low = float(base['Low'].min())
         zone_high = float(base['High'].max())
         entry = zone_high
